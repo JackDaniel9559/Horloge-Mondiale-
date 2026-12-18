@@ -1,0 +1,514 @@
+```html
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horloge Mondiale — Fuseaux Horaires en Temps Réel</title>
+    <!-- Police Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- QRCode.js pour la génération dynamique du QR code -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-indigo-500 selection:text-white">
+    <!-- Effets de lumière en arrière-plan -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none -z-10">
+        <div class="absolute -top-40 -left-40 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl"></div>
+        <div class="absolute top-1/3 -right-40 w-96 h-96 bg-sky-600/15 rounded-full blur-3xl"></div>
+        <div class="absolute bottom-0 left-1/3 w-96 h-96 bg-violet-600/15 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Conteneur principal -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        
+        <!-- En-tête -->
+        <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-indigo-500/20 border border-indigo-500/30 rounded-2xl text-indigo-400">
+                    <i data-lucide="globe" class="w-7 h-7"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent">
+                        Horloge Mondiale
+                    </h1>
+                    <p class="text-sm text-slate-400">Heure réelle sur tous les fuseaux horaires</p>
+                </div>
+            </div>
+
+            <!-- Actions d'en-tête : Toggle 12h/24h & Bouton QR Code -->
+            <div class="flex items-center gap-3 self-start sm:self-auto">
+                <button id="formatToggle" type="button" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-sm font-medium transition-all active:scale-95">
+                    <i data-lucide="clock" class="w-4 h-4 text-indigo-400"></i>
+                    <span id="formatLabel">24h</span>
+                </button>
+
+                <button id="openQrBtn" type="button" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium shadow-lg shadow-indigo-600/25 transition-all active:scale-95">
+                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                    <span>QR Code</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Carte de l'heure locale de l'utilisateur -->
+        <section class="mb-8">
+            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900/95 to-indigo-950/80 border border-indigo-500/30 p-6 sm:p-8 shadow-2xl">
+                <div class="absolute top-0 right-0 p-6 opacity-10 pointer-events-none">
+                    <i data-lucide="compass" class="w-32 h-32 text-indigo-400"></i>
+                </div>
+                <div class="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-medium mb-3">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Votre heure locale
+                        </div>
+                        <h2 id="localCity" class="text-xl sm:text-2xl font-semibold text-white">Chargement...</h2>
+                        <p id="localDate" class="text-slate-400 text-sm sm:text-base mt-1 capitalize">—</p>
+                    </div>
+                    <div class="flex flex-col md:items-end">
+                        <div id="localTime" class="text-4xl sm:text-6xl font-bold font-mono tracking-tight text-white tabular-nums">
+                            --:--:--
+                        </div>
+                        <div id="localOffset" class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-300">
+                            <i data-lucide="map-pin" class="w-4 h-4"></i>
+                            <span>UTC</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Barre de recherche et filtres par continent -->
+        <section class="mb-6 space-y-4">
+            <div class="relative">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <i data-lucide="search" class="w-5 h-5"></i>
+                </div>
+                <input 
+                    id="searchInput" 
+                    type="text" 
+                    placeholder="Rechercher une ville, un pays ou un décalage (ex: Tokyo, UTC+9, Brésil)..." 
+                    class="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-slate-100 placeholder-slate-500 outline-none transition-all text-sm sm:text-base"
+                >
+            </div>
+
+            <!-- Boutons de filtre par région -->
+            <div id="regionFilters" class="flex flex-wrap gap-2">
+                <button data-region="Tous" class="filter-btn active px-4 py-2 rounded-xl text-sm font-medium transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/20">Tous</button>
+                <button data-region="Europe" class="filter-btn px-4 py-2 rounded-xl text-sm font-medium transition-all bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800">Europe</button>
+                <button data-region="Amériques" class="filter-btn px-4 py-2 rounded-xl text-sm font-medium transition-all bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800">Amériques</button>
+                <button data-region="Asie" class="filter-btn px-4 py-2 rounded-xl text-sm font-medium transition-all bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800">Asie</button>
+                <button data-region="Afrique" class="filter-btn px-4 py-2 rounded-xl text-sm font-medium transition-all bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800">Afrique</button>
+                <button data-region="Océanie" class="filter-btn px-4 py-2 rounded-xl text-sm font-medium transition-all bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800">Océanie</button>
+            </div>
+        </section>
+
+        <!-- Compteur de résultats -->
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-4 px-1">
+            <span id="resultsCount">Chargement des fuseaux...</span>
+            <span>Mise à jour en direct chaque seconde</span>
+        </div>
+
+        <!-- Grille des fuseaux horaires -->
+        <main id="clocksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <!-- Généré dynamiquement en JavaScript -->
+        </main>
+
+        <!-- État vide si aucune recherche ne correspond -->
+        <div id="emptyState" class="hidden text-center py-16 px-4 rounded-3xl bg-slate-900/40 border border-slate-800/60 mt-4">
+            <i data-lucide="search-x" class="w-12 h-12 text-slate-600 mx-auto mb-3"></i>
+            <h3 class="text-lg font-medium text-slate-300">Aucun fuseau horaire trouvé</h3>
+            <p class="text-sm text-slate-500 mt-1">Essayez avec un autre nom de ville, de pays ou de décalage UTC.</p>
+        </div>
+
+        <!-- Pied de page -->
+        <footer class="mt-12 pt-6 border-t border-slate-800/60 text-center text-xs text-slate-500">
+            <p>Propulsé par l'API internationale du navigateur (Intl.DateTimeFormat). Les heures d'été/hiver sont gérées automatiquement.</p>
+        </footer>
+    </div>
+
+    <!-- Modale QR Code -->
+    <div id="qrModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="relative w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl transform transition-all">
+            <button id="closeQrBtn" type="button" class="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" aria-label="Fermer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="text-center">
+                <div class="inline-flex p-3 rounded-2xl bg-indigo-500/15 text-indigo-400 mb-3">
+                    <i data-lucide="smartphone" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-xl font-bold text-white">Partager via QR Code</h3>
+                <p class="text-xs text-slate-400 mt-1.5 mb-5">
+                    Scannez ce code avec un smartphone pour ouvrir cette horloge mondiale en temps réel.
+                </p>
+
+                <!-- Conteneur du QR Code généré -->
+                <div class="flex justify-center mb-5">
+                    <div id="qrcode" class="p-4 bg-white rounded-2xl shadow-inner inline-block"></div>
+                </div>
+
+                <!-- URL affichée et bouton copier -->
+                <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-950 border border-slate-800 mb-4">
+                    <input id="qrUrlInput" type="text" readonly class="w-full bg-transparent text-xs text-slate-300 px-2 outline-none truncate">
+                    <button id="copyUrlBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white transition-colors shrink-0">
+                        Copier
+                    </button>
+                </div>
+
+                <!-- Bouton de téléchargement -->
+                <button id="downloadQrBtn" type="button" class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition-all active:scale-95">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Télécharger le QR Code (PNG)</span>
+                </button>
+                <p id="copyFeedback" class="text-xs text-emerald-400 mt-2 h-4 opacity-0 transition-opacity">Lien copié dans le presse-papiers !</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Liste complète de fuseaux horaires couvrant de UTC-12 à UTC+14
+        const TIME_ZONES = [
+            { city: "Île Baker", country: "États-Unis", region: "Océanie", tz: "Etc/GMT+12" },
+            { city: "Pago Pago", country: "Samoa américaines", region: "Océanie", tz: "Pacific/Pago_Pago" },
+            { city: "Honolulu", country: "États-Unis (Hawaï)", region: "Amériques", tz: "Pacific/Honolulu" },
+            { city: "Papeete", country: "Polynésie française", region: "Océanie", tz: "Pacific/Tahiti" },
+            { city: "Anchorage", country: "États-Unis (Alaska)", region: "Amériques", tz: "America/Anchorage" },
+            { city: "Los Angeles", country: "États-Unis", region: "Amériques", tz: "America/Los_Angeles" },
+            { city: "Vancouver", country: "Canada", region: "Amériques", tz: "America/Vancouver" },
+            { city: "Denver", country: "États-Unis", region: "Amériques", tz: "America/Denver" },
+            { city: "Mexico", country: "Mexique", region: "Amériques", tz: "America/Mexico_City" },
+            { city: "Chicago", country: "États-Unis", region: "Amériques", tz: "America/Chicago" },
+            { city: "New York", country: "États-Unis", region: "Amériques", tz: "America/New_York" },
+            { city: "Toronto", country: "Canada", region: "Amériques", tz: "America/Toronto" },
+            { city: "Bogota", country: "Colombie", region: "Amériques", tz: "America/Bogota" },
+            { city: "Lima", country: "Pérou", region: "Amériques", tz: "America/Lima" },
+            { city: "Santiago", country: "Chili", region: "Amériques", tz: "America/Santiago" },
+            { city: "Caracas", country: "Venezuela", region: "Amériques", tz: "America/Caracas" },
+            { city: "São Paulo", country: "Brésil", region: "Amériques", tz: "America/Sao_Paulo" },
+            { city: "Buenos Aires", country: "Argentine", region: "Amériques", tz: "America/Argentina/Buenos_Aires" },
+            { city: "Montréal", country: "Canada", region: "Amériques", tz: "America/Toronto" },
+            { city: "Nuuk", country: "Groenland", region: "Amériques", tz: "America/Nuuk" },
+            { city: "Açores", country: "Portugal", region: "Europe", tz: "Atlantic/Azores" },
+            { city: "Praia", country: "Cap-Vert", region: "Afrique", tz: "Atlantic/Cape_Verde" },
+            { city: "Londres", country: "Royaume-Uni", region: "Europe", tz: "Europe/London" },
+            { city: "Dublin", country: "Irlande", region: "Europe", tz: "Europe/Dublin" },
+            { city: "Lisbonne", country: "Portugal", region: "Europe", tz: "Europe/Lisbon" },
+            { city: "Casablanca", country: "Maroc", region: "Afrique", tz: "Africa/Casablanca" },
+            { city: "Dakar", country: "Sénégal", region: "Afrique", tz: "Africa/Dakar" },
+            { city: "Paris", country: "France", region: "Europe", tz: "Europe/Paris" },
+            { city: "Bruxelles", country: "Belgique", region: "Europe", tz: "Europe/Brussels" },
+            { city: "Genève", country: "Suisse", region: "Europe", tz: "Europe/Zurich" },
+            { city: "Madrid", country: "Espagne", region: "Europe", tz: "Europe/Madrid" },
+            { city: "Berlin", country: "Allemagne", region: "Europe", tz: "Europe/Berlin" },
+            { city: "Rome", country: "Italie", region: "Europe", tz: "Europe/Rome" },
+            { city: "Alger", country: "Algérie", region: "Afrique", tz: "Africa/Algiers" },
+            { city: "Tunis", country: "Tunisie", region: "Afrique", tz: "Africa/Tunis" },
+            { city: "Lagos", country: "Nigeria", region: "Afrique", tz: "Africa/Lagos" },
+            { city: "Le Caire", country: "Égypte", region: "Afrique", tz: "Africa/Cairo" },
+            { city: "Johannesburg", country: "Afrique du Sud", region: "Afrique", tz: "Africa/Johannesburg" },
+            { city: "Athènes", country: "Grèce", region: "Europe", tz: "Europe/Athens" },
+            { city: "Istanbul", country: "Turquie", region: "Europe", tz: "Europe/Istanbul" },
+            { city: "Moscou", country: "Russie", region: "Europe", tz: "Europe/Moscow" },
+            { city: "Nairobi", country: "Kenya", region: "Afrique", tz: "Africa/Nairobi" },
+            { city: "Riyad", country: "Arabie saoudite", region: "Asie", tz: "Asia/Riyadh" },
+            { city: "Dubaï", country: "Émirats arabes unis", region: "Asie", tz: "Asia/Dubai" },
+            { city: "Saint-Denis", country: "La Réunion (France)", region: "Afrique", tz: "Indian/Reunion" },
+            { city: "Karachi", country: "Pakistan", region: "Asie", tz: "Asia/Karachi" },
+            { city: "New Delhi", country: "Inde", region: "Asie", tz: "Asia/Kolkata" },
+            { city: "Katmandou", country: "Népal", region: "Asie", tz: "Asia/Kathmandu" },
+            { city: "Dacca", country: "Bangladesh", region: "Asie", tz: "Asia/Dhaka" },
+            { city: "Bangkok", country: "Thaïlande", region: "Asie", tz: "Asia/Bangkok" },
+            { city: "Jakarta", country: "Indonésie", region: "Asie", tz: "Asia/Jakarta" },
+            { city: "Singapour", country: "Singapour", region: "Asie", tz: "Asia/Singapore" },
+            { city: "Hong Kong", country: "Chine", region: "Asie", tz: "Asia/Hong_Kong" },
+            { city: "Pékin", country: "Chine", region: "Asie", tz: "Asia/Shanghai" },
+            { city: "Tokyo", country: "Japon", region: "Asie", tz: "Asia/Tokyo" },
+            { city: "Séoul", country: "Corée du Sud", region: "Asie", tz: "Asia/Seoul" },
+            { city: "Sydney", country: "Australie", region: "Océanie", tz: "Australia/Sydney" },
+            { city: "Melbourne", country: "Australie", region: "Océanie", tz: "Australia/Melbourne" },
+            { city: "Nouméa", country: "Nouvelle-Calédonie", region: "Océanie", tz: "Pacific/Noumea" },
+            { city: "Auckland", country: "Nouvelle-Zélande", region: "Océanie", tz: "Pacific/Auckland" },
+            { city: "Apia", country: "Samoa", region: "Océanie", tz: "Pacific/Apia" },
+            { city: "Kiritimati", country: "Kiribati", region: "Océanie", tz: "Pacific/Kiritimati" }
+        ];
+
+        // État de l'application
+        let is24Hour = true;
+        let currentRegion = "Tous";
+        let searchQuery = "";
+        let qrInstance = null;
+
+        // Éléments du DOM
+        const clocksGrid = document.getElementById("clocksGrid");
+        const emptyState = document.getElementById("emptyState");
+        const resultsCount = document.getElementById("resultsCount");
+        const searchInput = document.getElementById("searchInput");
+        const regionFilters = document.getElementById("regionFilters");
+        const formatToggle = document.getElementById("formatToggle");
+        const formatLabel = document.getElementById("formatLabel");
+
+        // Utilitaires de formatage via Intl.DateTimeFormat
+        function getOffsetString(date, timeZone) {
+            try {
+                const parts = new Intl.DateTimeFormat('fr-FR', {
+                    timeZone,
+                    timeZoneName: 'shortOffset'
+                }).formatToParts(date);
+                const tzPart = parts.find(p => p.type === 'timeZoneName');
+                if (tzPart) {
+                    return tzPart.value.replace('GMT', 'UTC');
+                }
+            } catch (e) {
+                return 'UTC';
+            }
+            return 'UTC';
+        }
+
+        function getFormattedTime(date, timeZone) {
+            return new Intl.DateTimeFormat('fr-FR', {
+                timeZone,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: !is24Hour
+            }).format(date);
+        }
+
+        function getFormattedDate(date, timeZone) {
+            return new Intl.DateTimeFormat('fr-FR', {
+                timeZone,
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric'
+            }).format(date);
+        }
+
+        function getLocalHour24(date, timeZone) {
+            const hourStr = new Intl.DateTimeFormat('en-US', {
+                timeZone,
+                hour: 'numeric',
+                hour12: false
+            }).format(date);
+            const h = parseInt(hourStr, 10);
+            return h === 24 ? 0 : h;
+        }
+
+        // Mise à jour de la carte locale
+        function updateLocalClock(now) {
+            const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris";
+            const cityLabel = localTz.split('/').pop().replace(/_/g, ' ');
+            
+            document.getElementById("localCity").textContent = `${cityLabel} (${localTz})`;
+            document.getElementById("localTime").textContent = getFormattedTime(now, localTz);
+            document.getElementById("localDate").textContent = getFormattedDate(now, localTz);
+            document.getElementById("localOffset").innerHTML = `<i data-lucide="map-pin" class="w-4 h-4"></i><span>${getOffsetString(now, localTz)}</span>`;
+        }
+
+        // Construction des cartes filtrées
+        function renderGrid() {
+            const now = new Date();
+            const query = searchQuery.trim().toLowerCase();
+
+            const filtered = TIME_ZONES.filter(item => {
+                const matchRegion = currentRegion === "Tous" || item.region === currentRegion;
+                if (!matchRegion) return false;
+                if (!query) return true;
+
+                const offset = getOffsetString(now, item.tz).toLowerCase();
+                return (
+                    item.city.toLowerCase().includes(query) ||
+                    item.country.toLowerCase().includes(query) ||
+                    item.region.toLowerCase().includes(query) ||
+                    offset.includes(query)
+                );
+            });
+
+            resultsCount.textContent = `${filtered.length} fuseau${filtered.length > 1 ? 'x' : ''} affiché${filtered.length > 1 ? 's' : ''}`;
+
+            if (filtered.length === 0) {
+                clocksGrid.innerHTML = "";
+                emptyState.classList.remove("hidden");
+                return;
+            }
+
+            emptyState.classList.add("hidden");
+
+            clocksGrid.innerHTML = filtered.map((item, idx) => {
+                const hour24 = getLocalHour24(now, item.tz);
+                const isDay = hour24 >= 6 && hour24 < 19;
+                const offset = getOffsetString(now, item.tz);
+                const timeStr = getFormattedTime(now, item.tz);
+                const dateStr = getFormattedDate(now, item.tz);
+
+                return `
+                    <article class="group relative overflow-hidden rounded-2xl bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800/90 hover:border-indigo-500/40 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-950/30">
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="min-w-0">
+                                <h3 class="text-base font-semibold text-white truncate">${item.city}</h3>
+                                <p class="text-xs text-slate-400 truncate">${item.country}</p>
+                            </div>
+                            <div class="p-2 rounded-xl shrink-0 ${isDay ? 'bg-amber-500/15 text-amber-400' : 'bg-indigo-500/15 text-indigo-300'}" title="${isDay ? 'Jour' : 'Nuit'}">
+                                <i data-lucide="${isDay ? 'sun' : 'moon'}" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+
+                        <div class="clock-time text-2xl sm:text-3xl font-bold font-mono tracking-tight text-white tabular-nums mb-3" data-tz="${item.tz}">
+                            ${timeStr}
+                        </div>
+
+                        <div class="flex items-center justify-between text-xs pt-3 border-t border-slate-800/80">
+                            <span class="clock-date text-slate-400 capitalize truncate pr-2" data-tz="${item.tz}">${dateStr}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-800 text-indigo-300 font-medium shrink-0 border border-slate-700/60">
+                                ${offset}
+                            </span>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            // Rafraîchir les icônes Lucide
+            lucide.createIcons();
+        }
+
+        // Mise à jour rapide des heures chaque seconde (sans tout re-rendre)
+        function tick() {
+            const now = new Date();
+            updateLocalClock(now);
+
+            document.querySelectorAll('.clock-time').forEach(el => {
+                const tz = el.getAttribute('data-tz');
+                el.textContent = getFormattedTime(now, tz);
+            });
+
+            document.querySelectorAll('.clock-date').forEach(el => {
+                const tz = el.getAttribute('data-tz');
+                el.textContent = getFormattedDate(now, tz);
+            });
+        }
+
+        // Événements : Recherche
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderGrid();
+        });
+
+        // Événements : Filtres par région
+        regionFilters.addEventListener('click', (e) => {
+            const btn = e.target.closest('.filter-btn');
+            if (!btn) return;
+
+            currentRegion = btn.getAttribute('data-region');
+            
+            document.querySelectorAll('.filter-btn').forEach(b => {
+                b.className = "filter-btn px-4 py-2 rounded-xl text-sm font-medium transition-all bg-slate-900/80 text-slate-300 hover:bg-slate-800 border border-slate-800";
+            });
+            btn.className = "filter-btn active px-4 py-2 rounded-xl text-sm font-medium transition-all bg-indigo-600 text-white shadow-md shadow-indigo-600/20";
+
+            renderGrid();
+        });
+
+        // Événement : Basculer 24h / 12h
+        formatToggle.addEventListener('click', () => {
+            is24Hour = !is24Hour;
+            formatLabel.textContent = is24Hour ? "24h" : "12h";
+            tick();
+        });
+
+        // Gestion de la modale QR Code
+        const qrModal = document.getElementById("qrModal");
+        const openQrBtn = document.getElementById("openQrBtn");
+        const closeQrBtn = document.getElementById("closeQrBtn");
+        const qrUrlInput = document.getElementById("qrUrlInput");
+        const copyUrlBtn = document.getElementById("copyUrlBtn");
+        const downloadQrBtn = document.getElementById("downloadQrBtn");
+        const copyFeedback = document.getElementById("copyFeedback");
+        const qrcodeContainer = document.getElementById("qrcode");
+
+        function generateQRCode() {
+            const currentUrl = window.location.href;
+            qrUrlInput.value = currentUrl;
+            qrcodeContainer.innerHTML = "";
+
+            qrInstance = new QRCode(qrcodeContainer, {
+                text: currentUrl,
+                width: 200,
+                height: 200,
+                colorDark: "#0f172a",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+
+        openQrBtn.addEventListener('click', () => {
+            generateQRCode();
+            qrModal.classList.remove("hidden");
+            qrModal.classList.add("flex");
+            lucide.createIcons();
+        });
+
+        closeQrBtn.addEventListener('click', () => {
+            qrModal.classList.add("hidden");
+            qrModal.classList.remove("flex");
+        });
+
+        qrModal.addEventListener('click', (e) => {
+            if (e.target === qrModal) {
+                qrModal.classList.add("hidden");
+                qrModal.classList.remove("flex");
+            }
+        });
+
+        // Copier le lien
+        copyUrlBtn.addEventListener('click', () => {
+            qrUrlInput.select();
+            qrUrlInput.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                copyFeedback.classList.remove("opacity-0");
+                setTimeout(() => copyFeedback.classList.add("opacity-0"), 2500);
+            } catch (err) {
+                console.error("Erreur lors de la copie", err);
+            }
+        });
+
+        // Télécharger le QR Code en PNG
+        downloadQrBtn.addEventListener('click', () => {
+            const canvas = qrcodeContainer.querySelector('canvas');
+            if (!canvas) return;
+            const link = document.createElement('a');
+            link.download = 'qr-code-horloge-mondiale.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+
+        // Initialisation
+        document.addEventListener('DOMContentLoaded', () => {
+            renderGrid();
+            updateLocalClock(new Date());
+            lucide.createIcons();
+            setInterval(tick, 1000);
+        });
+    </script>
+</body>
+</html>
+```
